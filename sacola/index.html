@@ -3247,5 +3247,37 @@ async function cdmGuarda(){
   window.addEventListener('pagehide',function(){clearInterval(t);});
 })();
 </script>
+<!-- ALERTA DIARIO 02H FECHAR O CAIXA (pedido do Fabio, 30/11/2026). Sem rede: so le o relogio do PC. Aparece das 2h as 9h59; some no botao Feito e volta no dia seguinte. -->
+<style>
+#cdmA02{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(94vw,900px);z-index:2147483001;display:none;color:#fff;border:8px solid #ffd600;border-radius:18px;padding:24px 30px;box-shadow:0 10px 40px rgba(0,0,0,.6);font-family:system-ui,Segoe UI,Arial,sans-serif;text-align:center;animation:cdmA02pisca 1s steps(2,start) infinite}
+#cdmA02 h2{color:#fff;font-family:inherit;letter-spacing:normal;text-transform:none;margin:0 0 10px;font-size:clamp(30px,4.6vw,58px);line-height:1.1}
+#cdmA02 p{color:#fff;margin:0 0 20px;font-size:clamp(24px,3.4vw,42px);font-weight:700}
+#cdmA02 button{font-size:clamp(24px,3vw,38px);font-weight:800;background:#00c853;color:#000;border:0;border-radius:12px;padding:12px 36px;cursor:pointer}
+@keyframes cdmA02pisca{0%{background:#1a237e;border-color:#ffd600}100%{background:#b00020;border-color:#fff}}
+</style>
+<div id="cdmA02" role="alert">
+<h2>🌙 2h · FECHAR O CAIXA</h2>
+<p>Hora de fechar o caixa do dia!</p>
+<button type="button" id="cdmA02ok">✔ Feito</button>
+</div>
+<script>
+(function(){
+  var CH='cdm_alerta02_feito', DE=2, ATE=10;
+  function hoje(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+  function feito(){try{return localStorage.getItem(CH)===hoje();}catch(e){return false;}}
+  var caixa=document.getElementById('cdmA02');
+  function olha(){
+    var h=new Date().getHours();
+    caixa.style.display=(h>=DE && h<ATE && !feito())?'block':'none';
+  }
+  document.getElementById('cdmA02ok').addEventListener('click',function(){
+    try{localStorage.setItem(CH,hoje());}catch(e){}
+    caixa.style.display='none';
+  });
+  olha();
+  var t=setInterval(olha,30000);
+  window.addEventListener('pagehide',function(){clearInterval(t);});
+})();
+</script>
 </body>
 </html>
