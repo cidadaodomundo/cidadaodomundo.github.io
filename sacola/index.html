@@ -184,6 +184,9 @@ li{border-top:1px solid var(--line)} li:first-child{border-top:0}
 .name{flex:1;min-width:0;font-weight:600;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
 .name small{display:block;font-weight:500;font-size:14px;color:var(--mut);text-decoration:none;margin-top:2px}
 .name .det{display:block;font-weight:600;font-size:14px;color:#d9d4c8;margin-top:2px;padding-left:2px}
+/* 30/11 extras da marmita (turbinar: ovo frito, linguica...) em dourado */
+.name .det.ext,body.tv .name .det.ext{color:#ffd23f;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+.q-ext{color:#ffd23f;font-weight:800;text-transform:uppercase;white-space:nowrap}
 .name small.de{font-style:italic;font-size:14px;margin-top:3px}
 .name .rot{display:inline-block;font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.05em;padding:1px 7px;border-radius:6px;margin-right:6px;color:#0b0b0b;vertical-align:2px}
 /* linha que se esquece: borda grossa colorida + fundo tingido + texto forte (e sempre o rotulo escrito) */
@@ -1332,9 +1335,15 @@ const marcaCurta=m=>String(m==null?'':m).replace(/^\s*cidad[aã]o\s+do\s+mundo\b
 /* o que vem dentro do combo, repetido, vira "2× Jesse Pinkman Burger" (so na TV) */
 function agrupa(a){ const m=new Map(); a.forEach(function(x){ const k=String(x).trim(); m.set(k,(m.get(k)||0)+1); }); return Array.from(m.keys()).map(k=>(m.get(k)>1?m.get(k)+'× ':'')+k); }
 /* soVer: TV da expedicao. A linha nao e botao (clique no cartao escolhe o cartao; nao marca linha). */
+/* 30/11 Fabio "mostrar os extras da marmita": o banco manda l.extras (opcoes dos grupos turbinar/adicional/extra,
+   ex.: "Ovo frito"). Saem em DOURADO "+ EXTRA" e deixam de aparecer no meio do resto. */
+const extNome=x=>nrm(String(x).replace(/^\s*\d+\s*x\s+/i,'')).trim();
+const extDe=l=>Array.isArray(l&&l.extras)?l.extras.filter(x=>x!=null&&String(x).trim()).map(String):[];
+const semExt=(det,ext)=>{ const k=ext.map(extNome); return det.filter(d=>k.indexOf(extNome(d))<0); };
 function linhaHTML(p,l,trava,soVer){
   const on=marcado(p,l), q=Number(l.qtd);
-  const det=Array.isArray(l.detalhe)?l.detalhe.filter(x=>x!=null&&String(x).trim()):[];
+  const ext=extDe(l);
+  const det=semExt(Array.isArray(l.detalhe)?l.detalhe.filter(x=>x!=null&&String(x).trim()):[],ext);
   const c=(l.aviso&&CL[l.classe])?l.classe:null;
   const tag=soVer?'div':'button';
   return '<li><'+tag+(soVer?'':' type="button"')+' class="row'+(on?' on':'')+(c?' av-'+c:'')+'"'
@@ -1343,6 +1352,7 @@ function linhaHTML(p,l,trava,soVer){
     +'<span class="name">'+(c?(TV?'<span class="rot" title="'+esc(CL[c].t)+'">'+CL[c].i+'</span>':'<span class="rot">'+CL[c].i+' '+esc(CL[c].t)+'</span>'):'')+esc(l.nome)
     +(TV? (det.length?'<span class="det">+ '+agrupa(det).map(esc).join(' · ')+'</span>':'')
         : det.map(x=>'<span class="det">+ '+esc(x)+'</span>').join(''))
+    +(ext.length?'<span class="det ext">+ EXTRA: '+ext.map(esc).join(' · ')+'</span>':'')
     +(!TV&&l.veio_de?'<small class="de">veio junto do '+esc(l.veio_de)+'</small>':'')
     +'</span></'+tag+'></li>';
 }
@@ -1880,7 +1890,7 @@ function separa(p){
     const detOuro=()=>det.filter(d=>!RX_DENTRO.test(nrm(d))).map(d=>d.trim().toLowerCase()).join(' · ');
     let usouDet=false;
     const come=function(){ if(lug&&lug!=='balcao'&&lug!=='conferir'&&pac.indexOf(String(lug))<0) pac.push(String(lug));
-      comida.push({q:q,nome:nome.trim(),lug:lug,det:det.filter(function(d){ const tn=nrm(d.replace(/^\s*\d+\s*x\s+/i,''));
+      comida.push({q:q,nome:nome.trim(),lug:lug,ext:extDe(l),det:semExt(det,extDe(l)).filter(function(d){ const tn=nrm(d.replace(/^\s*\d+\s*x\s+/i,''));
       return !(RX_DENTRO.test(tn)||RX_SALADA.test(tn)||RX_TALHER.test(tn)||RX_PAO.test(tn)||RX_POTE_INI.test(tn)||RX_APARTE.test(tn)); }).map(d=>d.trim())}); };
     if(RX_SALADA.test(n)){ /* dentro do prato: nao acende */ }
     else if(cl==='bebida'){ add('bebida',q,nome,false,detOuro()); usouDet=true; }
@@ -2828,7 +2838,7 @@ function qItem(it){
 /* a comida: "1 Ayrton Senna Burger (Cheese Bacon)"; combo: "2x Burgers Clássicos: Charles Chaplin Burger + Alain Prost Burger" */
 function qFood(f,lab){
   const so=/^\s*\d+\s*x\b/i.test(f.nome)&&Number(f.q)===1;
-  return '<li>'+(lab?'<i class="q-lg">'+esc(lab)+'</i>':'')+(so?'':'<b>'+esc(fmtQ(f.q))+'</b>')+esc(f.nome)+(f.det.length?'<small>: '+agrupa(f.det).map(esc).join(' + ')+'</small>':'')+'</li>';
+  return '<li>'+(lab?'<i class="q-lg">'+esc(lab)+'</i>':'')+(so?'':'<b>'+esc(fmtQ(f.q))+'</b>')+esc(f.nome)+(f.det.length?'<small>: '+agrupa(f.det).map(esc).join(' + ')+'</small>':'')+(f.ext&&f.ext.length?' <b class="q-ext">+ EXTRA: '+f.ext.map(esc).join(' + ')+'</b>':'')+'</li>';
 }
 /* 03/11 DOIS PACOTES: a comida em ordem de cozinha, com o nome da cozinha antes da 1a linha de cada pacote */
 function qFoods(s){
