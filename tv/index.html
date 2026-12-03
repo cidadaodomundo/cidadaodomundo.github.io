@@ -405,6 +405,7 @@ async function busca(primeira){
     VISTOS=new Set(lista.map(e=>e.k));
     DADO=j; ULT_OK=Date.now(); $('faixa').classList.remove('on');
     desenha(novos.map(e=>e.k));
+    erpAvBusca();   /* 03/12: avaliacoes ruins conferidas no ERP novo; so vai a rede a cada 10 min ou quando troca a loja */
     gooBusca();     /* 24/10: avaliacoes novas do Google da meta do churrasco; so vai a rede a cada 30 min ou quando troca a loja */
     carroBusca();   /* 14/10: fotos dos erros da semana; ela mesma so vai a rede a cada 10 min ou quando troca a loja */
     try{ slAtualiza(novos); }catch(e){}   /* 14/10: modo carrossel - erro novo pula para "Erros de hoje"; falha aqui nunca vira "sem internet" */
@@ -794,6 +795,29 @@ function melhor(m){
    cada avaliacao mostra a data dela e a do pedido. Uma por vez, troca a cada 15 s; ruins primeiro, depois 1 elogio. */
 let CLI=null, CLI_I=0;
 function cli(av){ CLI=av||null; cliMostra(); }
+/* 03/12/2026 (Fabio, chat TV da cozinha no ERP): o quadro de avaliacoes confere as ruins no ERP novo (funcao tv_cozinha_ler,
+   mesma regra da tela Cozinha). Desde 26/11 o iFood nao entrega avaliacao de 1 a 3 estrelas: sem ruim ha mais de 3 dias,
+   a TV avisa em amarelo em vez de "nenhuma ruim". So le nota/data; nada do banco pessoal vai ao ERP. */
+const ERP_URL='https://rtmgzsikwglsvpopbfbw.supabase.co', ERP_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0bWd6c2lrd2dsc3Zwb3BiZmJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4NDgwMjcsImV4cCI6MjEwMTQyNDAyN30.-vwbQkcuAbbonmBVCeUWXjTg54uB5MNN94QmMlBxTA4';
+const ERP_LOJA={'Água Verde':'AGUA VERDE','São Braz':'SÃO BRAZ','Ahú':'AHU','Boqueirão':'BOQUEIRAO'};
+let ERPAV=null, ERPAV_T=0, ERPAV_LOJA='';
+async function erpAvBusca(){
+  const lj=ERP_LOJA[lojaTv()||LOJA]; if(!lj) { ERPAV=null; return; }
+  if(Date.now()-ERPAV_T<10*60000 && ERPAV_LOJA===lj) return;
+  ERPAV_T=Date.now(); ERPAV_LOJA=lj;
+  try{
+    const r=await fetch(ERP_URL+'/rest/v1/rpc/tv_cozinha_ler',{method:'POST',cache:'no-store',headers:{apikey:ERP_KEY,Authorization:'Bearer '+ERP_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_loja:lj})});
+    if(!r.ok) throw 0; const j=await r.json(); ERPAV=j&&j.loja===lj?j:null;
+  }catch(e){ ERPAV=null; }
+  try{ cliMostra(); }catch(e){}
+}
+function avisoRuim(){
+  const j=ERPAV; if(!j||(j.avaliacoes&&j.avaliacoes.length)||!j.ultima_ruim) return '';
+  const m=String(j.ultima_ruim).match(/^(\d{2})\/(\d{2})$/); if(!m) return '';
+  const hoje=new Date(); let d=new Date(hoje.getFullYear(),Number(m[2])-1,Number(m[1])); if(d>hoje) d.setFullYear(d.getFullYear()-1);
+  if((hoje-d)/864e5<=3) return '';
+  return '⚠️ O iFood não entrega avaliação de 1 a 3 estrelas desde '+j.ultima_ruim+'. Estamos conferindo: não é sinal de que está tudo certo.';
+}
 function curta(m){ return String(m||'').replace(/\s*-?\s*[ÁA]GUA VERDE\s*$/i,'').replace(/\s+AV$/i,''); }
 /* 07/10: nome curto e sempre igual de cada marca (o iFood e o Saipos escrevem cada uma de um jeito) */
 function marcaCurta(m){
@@ -831,9 +855,9 @@ function cliMostra(){
   if(!velho && !fila.length && gfila.length) fila.push({nada:true});
   if(!velho) gfila.forEach(function(g){ fila.push(g); });
   if(velho){ el.className='cli nada'; el.innerHTML=lb+'<div><div class="q2 alerta" style="font-style:normal">⚠️ '+(av.ultima?'Nenhuma avaliação nova do iFood desde '+esc(av.ultima):'Nenhuma avaliação do iFood nos últimos 7 dias')+' — o robô pode estar parado.</div></div>'; return; }
-  if(!fila.length){ el.className='cli nada'; el.innerHTML=lb+'<div><div class="q2" style="font-style:normal">Nenhuma avaliação ruim nos últimos 3 dias. 👏</div></div>'; return; }
+  if(!fila.length){ el.className='cli nada'; el.innerHTML=lb+'<div><div class="q2'+(avisoRuim()?' alerta':'')+'" style="font-style:normal">'+(avisoRuim()||'Nenhuma avaliação ruim nos últimos 3 dias. 👏')+'</div></div>'; return; }
   const r=fila[CLI_I%fila.length], nt=Math.max(0,Math.min(5,Number(r.nota)|0)), pos=(fila.length>1?((CLI_I%fila.length)+1)+'/'+fila.length+' · ':'');
-  if(r.nada){ el.className='cli nada'; el.innerHTML=lb+'<div><div class="q1">'+pos+'iFood</div><div class="q2" style="font-style:normal">Nenhuma avaliação ruim nos últimos 3 dias. 👏</div></div>'; return; }
+  if(r.nada){ el.className='cli nada'; el.innerHTML=lb+'<div><div class="q1">'+pos+'iFood</div><div class="q2'+(avisoRuim()?' alerta':'')+'" style="font-style:normal">'+(avisoRuim()||'Nenhuma avaliação ruim nos últimos 3 dias. 👏')+'</div></div>'; return; }
   if(r.google){
     const gn=go.novas7==null?null:Number(go.novas7), gnota=String(go.nota).replace('.',',');
     const gq1=pos+'<span class="st">Google</span> · nota '+esc(gnota)+' · '+esc(Number(go.total).toLocaleString('pt-BR'))+' avaliações'
@@ -1265,13 +1289,13 @@ function slCli(){
   /* 24/11: duas colunas, como na previa aprovada - os melhores (elogio + o que mais elogiam em 30 dias) e os 3 ruins mais recentes */
   const ruins=(Array.isArray(av.ruins)?av.ruins:[]).filter(r=>r.disse&&String(r.disse).trim()), go=av.google, vz=DADO&&DADO.voz;
   const el=av.elogio, tg=(vz&&Array.isArray(vz.elogios)&&vz.atraso_dias!=null&&Number(vz.atraso_dias)<=3)?vz.elogios.slice(0,3):[];
-  if(!ruins.length&&!el) return null;
+  if(!ruins.length&&!el&&!avisoRuim()) return null;
   const fm=x=>Number(x).toLocaleString('pt-BR');
   const esq='<div class="sl-cx bom"><div class="rt">👏 Os melhores</div>'
     +(el&&el.disse?'<div class="q"><div class="tx">“'+esc(el.disse)+'”</div><small>'+esc(marcaCurta(el.marca))+' · 5★ · '+esc(el.dia||'')+'</small></div>':'')
     +(tg.length?'<div class="tg">Quem deu 5★ mais marcou ('+esc(vz.de||'')+' a '+esc(vz.ate||'')+'): '+tg.map(t=>'<b>'+esc(t.tag)+'</b> ('+fm(t.n)+')').join(' · ')+'</div>':'')
     +(go&&go.total!=null?'<div class="tg">Google: <b>'+esc(String(go.nota).replace('.',','))+'★</b> · '+fm(go.total)+' avaliações · leitura de '+esc(go.coleta||'—')+'</div>':'')+'</div>';
-  const dir='<div class="sl-cx ruim"><div class="rt">⚠️ Pra não repetir</div>'+ruins.slice(0,3).map(function(r){
+  const dir='<div class="sl-cx ruim"><div class="rt">⚠️ Pra não repetir</div>'+(!ruins.length&&avisoRuim()?'<div class="q"><div class="tx">'+esc(avisoRuim())+'</div></div>':'')+ruins.slice(0,3).map(function(r){
       const nt=Math.max(0,Math.min(5,Number(r.nota)|0)), t=Array.isArray(r.tags)&&r.tags.length?' · '+r.tags.slice(0,2).join(', '):'';
       return '<div class="q"><div class="tx">“'+esc(r.disse)+'”</div><small>'+esc(marcaCurta(r.marca))+' · '+nt+'★ · '+esc(r.dia||'')+esc(t)+'</small></div>'; }).join('')+'</div>';
   return {html:'<div class="sl-tit">💬 O cliente disse <small>iFood · últimas avaliações</small></div><div class="sl-cd">'+esq+dir+'</div>'
