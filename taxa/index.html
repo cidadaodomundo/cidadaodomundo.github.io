@@ -173,6 +173,15 @@ btnRegistrar.addEventListener("click", async () => {
     btnRegistrar.disabled = false;
     return;
   }
+  // 06/12/2026: espelho no portal novo (ERP) por alguns dias, para comparar antes de trocar os QRs. Não trava a tela.
+  try {
+    const CHAVE_ERP = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ0bWd6c2lrd2dsc3Zwb3BiZmJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU4NDgwMjcsImV4cCI6MjEwMTQyNDAyN30.-vwbQkcuAbbonmBVCeUWXjTg54uB5MNN94QmMlBxTA4";
+    fetch("https://rtmgzsikwglsvpopbfbw.supabase.co/rest/v1/rpc/erp_taxa_espelho", {
+      method: "POST", keepalive: true,
+      headers: { apikey: CHAVE_ERP, Authorization: "Bearer " + CHAVE_ERP, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_loja: codigoLoja, p_codigo: codigoUrl, p_nome: nome, p_tipo: tipoSelecionado })
+    }).catch(function () {});
+  } catch (e) {}
   const agora = Date.now();
   salvarRegistroRecente(agora, tipoSelecionado);
   mostrarConfirmacao({ hora: agora, tipo: tipoSelecionado });
