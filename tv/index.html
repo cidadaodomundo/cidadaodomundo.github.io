@@ -325,7 +325,7 @@ body.modo-carro #slides{display:flex;flex-direction:column;flex:1;min-height:0;p
   <div><h1>Central Cozinha · <b id="loja">—</b></h1><div class="st" id="st">carregando…</div></div>
   <div class="rt"><button class="bt" id="bt-som" onclick="som()">🔕 Ligar som</button><div class="relogio" id="relogio">--:--</div></div>
 </div>
-<div class="aviso-fixo" id="aviso-fixo">🔥 O uso da pista aquecida é obrigatório 🔥</div>
+<div class="aviso-fixo" id="aviso-fixo">🔥 Pista quente na janela do motoboy 🔥</div>
 <div class="faixa" id="faixa"></div>
 <div class="melhor" id="melhor" style="display:none"></div>
 <div class="corpo">
@@ -723,7 +723,7 @@ function meta(m, px){
     el.innerHTML='<h2>🍖 Meta do churrasco <small>cozinha + delivery juntos'+(PORTAL?' · toque no dia':'')+'</small></h2><div class="rg">'+(G?'até '+esc(teto)+' erros de sáb a sex + '+esc(G.alvo)+' avaliações no Google na semana = churrasco':'até '+esc(teto)+' erros de sáb a sex = churrasco · guia: até '+esc(lim)+' por dia')+(m.conta_desde?' · contando desde '+esc(m.conta_desde):'')+'</div>'
       +'<div class="dias">'+cx+'</div>'+gH+'<div class="fr '+cf2+'">'+esc(fr2)+'</div>'
       +(a2&&at!=null?'<div class="ant">Semana passada ('+esc(a2.de)+' a '+esc(a2.ate)+'): '+esc(at)+' erro'+(at===1?'':'s')+(at<=tt2?' — 🎉 dentro dos '+esc(tt2):'')+'</div>':'')
-      +pxLinha(px);
+      +pxLinha(px)+semBt();
     return;
   }
   const falta=Math.max(0,alvo-verdes);
@@ -735,7 +735,7 @@ function meta(m, px){
   const a=m.anterior;
   el.innerHTML='<h2>🍖 Meta do churrasco <small>cozinha + delivery juntos'+(PORTAL?' · toque no dia':'')+'</small></h2><div class="rg">dia verde = até '+esc(lim)+' erros · '+esc(alvo)+' verdes de sáb a sex = churrasco</div>'
     +'<div class="dias">'+cx+'</div>'+gH+'<div class="fr '+cf+'">'+esc(fr)+'</div>'
-    +(a?'<div class="ant">Semana passada ('+esc(a.de)+' a '+esc(a.ate)+'): '+esc(a.verdes)+' dia'+(a.verdes==1?'':'s')+' verde'+(a.verdes==1?'':'s')+(a.verdes>=alvo?' — 🎉 ganharam o churrasco!':'')+'</div>':'');
+    +(a?'<div class="ant">Semana passada ('+esc(a.de)+' a '+esc(a.ate)+'): '+esc(a.verdes)+' dia'+(a.verdes==1?'':'s')+' verde'+(a.verdes==1?'':'s')+(a.verdes>=alvo?' — 🎉 ganharam o churrasco!':'')+'</div>':'')+semBt();
 }
 
 /* ONDE MELHORAR (07/10/2026): o banco manda os numeros crus dos 7 dias que ja fecharam; a regra de amostra minima fica
@@ -1397,9 +1397,62 @@ function modoCarro(on){
   clearTimeout(SL_T); SL_T=null;   /* nunca sobra relogio do carrossel anterior */
   if(MODO_CARRO) slMostra('erros'); else if(DADO) desenha([]);
 }
+/* 11/12/2026 (obra 124, chat-tv-semanas-conserto-11-12) Fabio: "nao estou conseguindo ver as outras semanas e erros dos dias
+   anteriores". A porta do banco (cozinha_tv_semanas, so para quem tem o modulo 'tv' no portal) existia desde 24/10, mas o botao
+   nunca entrou na tela. Agora: botao "Ver semanas anteriores" no cartao da meta (so no portal) abre a lista das semanas ja
+   fechadas desde 03/10, com os erros de cada dia; tocar no dia abre a mesma tabela do dia (cozinha_tv_dia, que no portal
+   aceita qualquer dia desde 03/10). O banco calcula no maximo 4 semanas por chamada: a tela pede de novo ate 4 vezes. */
+function semBt(){ return PORTAL?'<button class="bt" id="bt-sem" style="margin-top:.5em">📅 Ver semanas anteriores</button>':''; }
+let SEM_PEDIDO=0;
+async function abreSemanas(){
+  const eu=++SEM_PEDIDO, bx=$('info-box'), fecha='<button class="bt fecha" onclick="fechaInfo()">✕ Fechar</button>';
+  bx.classList.add('larga');
+  bx.innerHTML=fecha+'<h1>Semanas anteriores · '+esc(LOJA)+'</h1><p>carregando… (pode levar até 1 minuto na primeira vez)</p>';
+  $('info').classList.add('on');
+  let j=null, msg='';
+  for(let i=0;i<5;i++){
+    try{
+      const r=await fetch(SB+'rpc/cozinha_tv_semanas',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:PTOK,p_loja:LOJA})});
+      if(r.ok){ j=await r.json(); msg=''; } else { j=null; msg=r.status===401||r.status===403?'Seu login não tem acesso às semanas da TV (só o grupo Gestão).':'Não consegui ler agora (código '+r.status+'). Feche e tente de novo.'; break; }
+    }catch(e){ msg='Sem internet. Feche e tente de novo.'; break; }
+    if(eu!==SEM_PEDIDO||!$('info').classList.contains('on')) return;
+    if(!j||!(Number(j.faltam)>0)) break;
+    bx.innerHTML=fecha+'<h1>Semanas anteriores · '+esc(LOJA)+'</h1><p>calculando… faltam '+esc(j.faltam)+' semana(s)</p>';
+  }
+  if(eu!==SEM_PEDIDO||!$('info').classList.contains('on')) return;
+  if(!j){ bx.innerHTML=fecha+'<h1>Semanas anteriores</h1><p class="alerta">⚠️ '+esc(msg)+'</p>'; return; }
+  const S=Array.isArray(j.semanas)?j.semanas:[];
+  const linha=function(w){
+    const D=Array.isArray(w.dias)?w.dias:[], lim=Number(w.verde_ate);
+    const regra=w.regra==='teto'?'limite '+esc(w.teto)+' erros na semana':'meta '+esc(w.meta_dias)+' dias verdes (até '+esc(w.verde_ate)+' por dia)';
+    const res=w.regra==='teto'?esc(w.total)+' erros':esc(w.verdes)+' dias verdes · '+esc(w.total)+' erros';
+    const dias=D.map(function(d){
+      const n=Number(d.erros)||0, cor=d.conta===false?'var(--muted)':(n<=lim?'var(--ok)':'var(--bad)');
+      return '<div class="dd clica semdd" data-dia="'+esc(d.dia)+'" tabindex="0" role="button" title="Ver os erros deste dia" style="border-color:'+cor+'"><div class="sm">'+esc(d.sem)+'</div><div class="nn">'+esc(d.erros)+'</div><div class="dt">'+(d.conta===false?'não conta':esc(d.dia))+'</div></div>';
+    }).join('');
+    return '<div style="margin:.9em 0;padding-top:.6em;border-top:1px solid var(--s2)"><h2 style="margin:0 0 .3em">'+esc(w.de)+' a '+esc(w.ate)+' · '+res+' '+(w.ganhou?'<span style="color:var(--ok)">✅ dentro da meta</span>':'<span style="color:var(--bad)">❌ não bateu</span>')+'</h2>'
+      +'<div class="rg" style="color:var(--muted);font-size:.8em">'+regra+(w.pode_subir?' · semana recém-fechada: o iFood ainda pode trazer reclamação atrasada':'')+'</div>'
+      +'<div class="dias" style="margin-top:.3em">'+dias+'</div></div>';
+  };
+  bx.innerHTML=fecha+'<h1>Semanas anteriores · '+esc(LOJA)+'</h1>'
+    +'<p style="color:var(--muted)">Desde '+esc(j.desde)+' · mesma conta da meta (cozinha + montagem + chegou frio). Toque no dia para ver os erros.'
+    +(LOJA==='São Braz'?' No São Braz o churrasco também depende das avaliações do Google, que esta lista não confere.':'')
+    +(j.lido_em?' Calculado em '+esc(j.lido_em)+'.':'')+(Number(j.faltam)>0?' Ainda faltam '+esc(j.faltam)+' semana(s): feche e abra de novo.':'')+'</p>'
+    +(S.length?S.map(linha).join(''):'<p>Nenhuma semana fechada ainda.</p>');
+}
+/* 11/12/2026 (obra 124, chat-tv-semanas-conserto-11-12) Fabio: "coloque essa mensagem passando o dia inteiro: pista quente na
+   janela do motoboy, pista quente na montagem de lanches... ate nas marmitas". O aviso fixo de 10/12 (sempre visivel, o dia
+   todo) agora troca de frase a cada 6 s entre os 3 lugares + a regra. Texto fixo da tela, sem banco e sem rede. */
+(function(){
+  const F=['🔥 Pista quente na janela do motoboy 🔥','🔥 Pista quente na montagem de lanches 🔥','🔥 Pista quente na montagem das marmitas 🔥','🔥 O uso da pista aquecida é obrigatório 🔥'];
+  let i=0; const el=document.getElementById('aviso-fixo'); if(!el) return;
+  setInterval(function(){ i=(i+1)%F.length; el.textContent=F[i]; },6000);
+})();
 function fechaInfo(){ DIA_PEDIDO++; $('info').classList.remove('on'); $('info-box').classList.remove('larga'); }
 document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') fechaInfo(); });
-$('meta').addEventListener('click',function(ev){ const d=ev.target.closest('.dd.clica'); if(d) abreDia(d.getAttribute('data-dia')); });
+$('meta').addEventListener('click',function(ev){ if(ev.target.closest('#bt-sem')){ abreSemanas(); return; } const d=ev.target.closest('.dd.clica'); if(d) abreDia(d.getAttribute('data-dia')); });
+$('info-box').addEventListener('click',function(ev){ const d=ev.target.closest('.dd.semdd'); if(d) abreDia(d.getAttribute('data-dia')); });
+$('info-box').addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; const d=ev.target.closest('.dd.semdd'); if(d){ ev.preventDefault(); abreDia(d.getAttribute('data-dia')); } });
 $('meta').addEventListener('keydown',function(ev){ if(ev.key!=='Enter'&&ev.key!==' ') return; const d=ev.target.closest('.dd.clica'); if(d){ ev.preventDefault(); abreDia(d.getAttribute('data-dia')); } });
 function telaCheia(){ try{ if(document.fullscreenElement) document.exitFullscreen(); else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }catch(e){} }
 
